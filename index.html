@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>رسالة سرية رومانسية 💌</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600&display=swap');
+body{font-family:Cairo,sans-serif;margin:0;padding:20px;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#fff4fb,#fffaf6);}
+.container{width:380px;max-width:95%;}
+.card{background:#fff;padding:18px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.08);text-align:center;margin-bottom:12px;}
+h2{margin:0 0 10px;font-size:20px;}
+textarea,input[type="password"]{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #eee;font-size:15px;outline:none}
+textarea{min-height:90px;resize:vertical;}
+button{margin-top:12px;padding:10px 14px;border-radius:10px;border:none;background:#ff7eb3;color:#fff;font-size:15px;cursor:pointer}
+button.secondary{background:#f6f6f6;color:#333;border:1px solid #eee;margin-left:8px}
+.small{font-size:13px;color:#666;margin-top:8px}
+.link-out{word-break:break-all;margin-top:12px;text-align:left;background:#fff8fb;padding:10px;border-radius:8px;border:1px dashed #ffd3ea}
+
+.unlock-area{display:none;margin-top:12px;align-items:center;flex-direction:column;gap:12px;position:relative;}
+.flower{font-size:80px;cursor:pointer;transition:transform .3s ease;}
+.flower:hover{transform:scale(1.1);}
+.envelope{width:140px;height:100px;background:#fff;border:2px solid #ff5e99;border-radius:12px;display:none;position:relative;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,0.15);}
+.envelope:before{content:"";position:absolute;width:0;height:0;border-left:70px solid transparent;border-right:70px solid transparent;border-bottom:50px solid #ff7eb3;top:-50px;left:0;}
+.message-card{margin-top:12px;padding:12px;border-radius:12px;background:linear-gradient(135deg,#fff7fb,#ffeef6);box-shadow:0 8px 30px rgba(238,100,148,0.08);opacity:0;transform:translateY(10px) scale(.98);transition:opacity .45s ease,transform .45s ease;text-align:center;font-size:15px;}
+.message-card.show{opacity:1;transform:translateY(0) scale(1);}
+.hearts{position:absolute;left:50%;top:-20px;width:0;height:0;pointer-events:none;}
+.heart{position:absolute;width:18px;height:18px;background:red;transform:rotate(-45deg) scale(0);border-radius:4px 4px 0 0;opacity:0;animation:fly 2s linear forwards;}
+.heart:before,.heart:after{content:"";position:absolute;width:18px;height:18px;background:red;border-radius:50%;top:-9px;left:0;}
+@keyframes fly{0%{opacity:1;transform:translateY(0) rotate(-45deg) scale(.2);}30%{opacity:1;transform:translateY(-30px) rotate(-45deg) scale(1);}100%{opacity:0;transform:translateY(-160px) rotate(-45deg) scale(.9);}}
+.shake{animation:shake .45s linear;}
+@keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}100%{transform:translateX(0)}}
+.footer{margin-top:20px;font-size:12px;color:#888;}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Admin -->
+  <div class="card" id="adminDiv">
+    <h2>✨ اكتب رسالة سرّية رومانسية ✨</h2>
+    <textarea id="message" placeholder="اكتب رسالتك هنا..."></textarea>
+    <input type="password" id="password" placeholder="كلمة السر"/>
+    <button onclick="createLink()">إنشاء رابط 💌</button>
+    <button class="secondary" id="copyBtn" style="display:none" onclick="copyLink()">نسخ اللينك</button>
+    <div class="link-out" id="link" style="display:none"></div>
+    <p class="small">انسخ الرابط وأرسله للمستلم.</p>
+  </div>
+
+  <!-- User -->
+  <div class="card" id="userDiv" style="display:none;">
+    <h2>🔒 افتح الرسالة</h2>
+    <div id="pwArea">
+      <input id="unlockPass" type="password" placeholder="أدخل كلمة السر"/>
+      <button onclick="unlockMessage()">عرض</button>
+    </div>
+    <div class="unlock-area" id="unlockArea">
+      <div class="flower" id="flower">🌹</div>
+      <div class="envelope" id="envelope"></div>
+      <div class="message-card" id="messageCard"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">Created by Sayed Hassan</div>
+<audio id="openSound" src="https://freesound.org/data/previews/64/64560_634166-lq.mp3" preload="auto"></audio>
+
+<script>
+// Crypto
+async function encryptMessage(message,password){
+  const enc=new TextEncoder();
+  const keyMat=await crypto.subtle.importKey("raw",enc.encode(password),{name:"PBKDF2"},false,["deriveKey"]);
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},keyMat,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(message));
+  const combined=new Uint8Array([...salt,...iv,...new Uint8Array(ct)]);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decryptMessage(base64,password){
+  try{
+    const data=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+    const salt=data.slice(0,16);
+    const iv=data.slice(16,28);
+    const ct=data.slice(28);
+    const enc=new TextEncoder();
+    const keyMat=await crypto.subtle.importKey("raw",enc.encode(password),{name:"PBKDF2"},false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},keyMat,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    const dec=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,ct);
+    return new TextDecoder().decode(dec);
+  }catch(e){return null;}
+}
+
+// Admin
+const adminDiv=document.getElementById('adminDiv');
+const userDiv=document.getElementById('userDiv');
+const linkP=document.getElementById('link');
+const copyBtn=document.getElementById('copyBtn');
+
+async function createLink(){
+  const message=document.getElementById('message').value.trim();
+  const password=document.getElementById('password').value;
+  if(!message||!password){alert('اكتب الرسالة وكلمة السر');return;}
+  const enc=await encryptMessage(message,password);
+  const url=location.origin+location.pathname+'#msg='+encodeURIComponent(enc);
+  linkP.style.display='block';
+  linkP.innerHTML=`<b>الرابط:</b><br>${url}`;
+  copyBtn.style.display='inline-block';
+  copyBtn.dataset.link=url;
+  await navigator.clipboard.writeText(url);
+}
+
+function copyLink(){
+  const url=copyBtn.dataset.link;
+  if(url) navigator.clipboard.writeText(url).then(()=>{copyBtn.textContent='تم النسخ ✅';setTimeout(()=>copyBtn.textContent='نسخ اللينك',1500);});
+}
+
+// User
+const hashMsg = location.hash.startsWith('#msg=') ? decodeURIComponent(location.hash.slice(5)) : null;
+if(hashMsg){adminDiv.style.display='none'; userDiv.style.display='block';}
+
+const flower=document.getElementById('flower');
+const envelope=document.getElementById('envelope');
+const messageCard=document.getElementById('messageCard');
+const unlockPass=document.getElementById('unlockPass');
+const unlockArea=document.getElementById('unlockArea');
+const openSound=document.getElementById('openSound');
+
+async function unlockMessage(){
+  const pw=unlockPass.value;
+  if(!pw){unlockPass.classList.add('shake'); setTimeout(()=>unlockPass.classList.remove('shake'),400); return;}
+  const dec=await decryptMessage(hashMsg,pw);
+  if(!dec){alert('❌ كلمة السر خاطئة'); return;}
+  document.getElementById('pwArea').style.display='none';
+  unlockArea.style.display='flex';
+  window.__decryptedMessage = dec;
+}
+
+flower.addEventListener('click',()=>{
+  const msg=window.__decryptedMessage;
+  if(!msg) return;
+  flower.style.display='none';
+  envelope.style.display='block';
+  openSound.play().catch(()=>{});
+  spawnHearts();
+  setTimeout(()=>{messageCard.textContent=msg; messageCard.classList.add('show');},700);
+});
+
+function spawnHearts(){
+  const heartsWrap=document.getElementById('envelope');
+  for(let i=0;i<8;i++){
+    const h=document.createElement('div');
+    h.className='heart';
+    h.style.left=(Math.random()*80-40)+'px';
+    h.style.animationDelay=(i*80)+'ms';
+    heartsWrap.appendChild(h);
+    setTimeout(()=>h.remove(),2400+i*80);
+  }
+}
+</script>
+</body>
+</html>
